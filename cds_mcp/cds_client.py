@@ -107,10 +107,13 @@ class CDSClient:
         try:
             headers = self._get_request_headers()
             response = self.session.get(
-                f"{self.base_url}/search", params=params, headers=headers
+                f"{self.base_url}/search",
+                params=params,
+                headers=headers,
+                timeout=30,
             )  # type: ignore[arg-type]
             response.raise_for_status()
-            data = response.json()
+            data = self._decode_json_response(response)
 
             # CDS returns a list of records directly
             records = []
@@ -157,10 +160,13 @@ class CDSClient:
             }
             headers = self._get_request_headers()
             response = self.session.get(
-                f"{self.base_url}/search", params=params, headers=headers
+                f"{self.base_url}/search",
+                params=params,
+                headers=headers,
+                timeout=30,
             )  # type: ignore[arg-type]
             response.raise_for_status()
-            data = response.json()
+            data = self._decode_json_response(response)
 
             if isinstance(data, list) and len(data) > 0:
                 return self._parse_record(data[0])
@@ -379,6 +385,30 @@ class CDSClient:
             doi=data.get("doi"),
             arxiv_id=None,  # Would need to parse from system_control_number if present
         )
+
+    def _decode_json_response(self, response: requests.Response) -> Any:
+        """Decode a CDS response and identify upstream bot-protection pages."""
+        content_type = response.headers.get("Content-Type", "")
+        response_text = response.text
+        if "text/html" in content_type.lower() and (
+            'id="anubis_challenge"' in response_text
+            or "Making sure you&#39;re not a bot!" in response_text
+        ):
+            raise CDSClientError(
+                "CDS returned its Anubis bot-protection challenge instead of JSON. "
+                "Automated access is currently blocked upstream; ask CDS Support for "
+                "a machine-readable endpoint or an Anubis exemption."
+            )
+
+        try:
+            return response.json()
+        except ValueError as e:
+            displayed_content_type = content_type or "unknown"
+            raise CDSClientError(
+                "CDS returned an unexpected non-JSON response "
+                f"(HTTP {response.status_code}, Content-Type: "
+                f"{displayed_content_type})."
+            ) from e
 
     def _parse_date(self, date_str: str | None) -> datetime:
         """Parse a date string from CDS API.

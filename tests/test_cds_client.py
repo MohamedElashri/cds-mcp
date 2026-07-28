@@ -136,6 +136,39 @@ class TestCDSClient:
         with pytest.raises(CDSClientError, match="Failed to search CDS"):
             self.client.search("test")
 
+    @responses.activate
+    def test_search_reports_anubis_challenge(self):
+        """Test that CDS bot protection is reported as an upstream block."""
+        responses.add(
+            responses.GET,
+            "https://cds.cern.ch/search",
+            body=(
+                "<!doctype html><html><head>"
+                "<title>Making sure you&#39;re not a bot!</title>"
+                '<script id="anubis_challenge" type="application/json">{}</script>'
+                "</head></html>"
+            ),
+            status=200,
+            content_type="text/html",
+        )
+
+        with pytest.raises(CDSClientError, match="Anubis bot-protection challenge"):
+            self.client.search("test")
+
+    @responses.activate
+    def test_search_reports_other_non_json_response(self):
+        """Test that an unexpected successful HTML response is actionable."""
+        responses.add(
+            responses.GET,
+            "https://cds.cern.ch/search",
+            body="<html><title>Maintenance</title></html>",
+            status=200,
+            content_type="text/html",
+        )
+
+        with pytest.raises(CDSClientError, match="unexpected non-JSON response"):
+            self.client.search("test")
+
     def test_custom_base_url(self):
         """Test client with custom base URL."""
         custom_client = CDSClient(base_url="https://custom-cds.example.com/")

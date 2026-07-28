@@ -2,6 +2,13 @@
 
 A Model Context Protocol (MCP) server for integrating with CERN Document Server (CDS), built on the Invenio digital library framework.
 
+> [!WARNING]
+> As of July 28, 2026, CDS places its public search, export, API, and OAI
+> routes behind an Anubis JavaScript proof-of-work challenge. Non-browser
+> clients receive HTML instead of record data, so this MCP server cannot
+> currently query CDS. The CDS team must provide a machine-accessible route or
+> exempt the documented API routes before service can be restored.
+
 ## Features
 
 - **Search CDS documents** with filters for experiments, document types, and date ranges
@@ -47,23 +54,6 @@ Add to your `claude_desktop_config.json`:
   "mcpServers": {
     "cds": {
       "command": "uvx",
-      "args": ["cds-mcp"],
-      "env": {
-        "CERN_CLIENT_ID": "your-client-id",
-        "CERN_CLIENT_SECRET": "your-client-secret"
-      }
-    }
-  }
-}
-```
-
-For **public access only**, omit the authentication environment variables:
-
-```json
-{
-  "mcpServers": {
-    "cds": {
-      "command": "uvx",
       "args": ["cds-mcp"]
     }
   }
@@ -93,13 +83,6 @@ Global — installs for your user account (works in all projects):
 claude mcp add --scope user cds-mcp -- uvx cds-mcp
 ```
 
-To include authentication, add the CERN credentials before the `--`:
-
-```bash
-# Example: Global installation with CERN SSO authentication
-claude mcp add --scope user -e CERN_CLIENT_ID=your_client_id -e CERN_CLIENT_SECRET=your_client_secret cds-mcp -- uvx cds-mcp
-```
-
 Manual Configuration — you can also manually edit your global config at `~/.claude.json` (on Linux/macOS) or `%APPDATA%\Claude\claude.json` (on Windows):
 
 ```json
@@ -107,11 +90,7 @@ Manual Configuration — you can also manually edit your global config at `~/.cl
   "mcpServers": {
     "cds": {
       "command": "uvx",
-      "args": ["cds-mcp"],
-      "env": {
-        "CERN_CLIENT_ID": "your_client_id",
-        "CERN_CLIENT_SECRET": "your_client_secret"
-      }
+      "args": ["cds-mcp"]
     }
   }
 }
@@ -127,11 +106,7 @@ Add to your VS Code `settings.json`:
     "servers": {
       "cds": {
         "command": "uvx",
-        "args": ["cds-mcp"],
-        "env": {
-          "CERN_CLIENT_ID": "your_client_id",
-          "CERN_CLIENT_SECRET": "your_client_secret"
-        }
+        "args": ["cds-mcp"]
       }
     }
   }
@@ -145,11 +120,7 @@ Or add a `.vscode/mcp.json` to your project:
   "servers": {
     "cds": {
       "command": "uvx",
-      "args": ["cds-mcp"],
-      "env": {
-        "CERN_CLIENT_ID": "your_client_id",
-        "CERN_CLIENT_SECRET": "your_client_secret"
-      }
+      "args": ["cds-mcp"]
     }
   }
 }
@@ -164,11 +135,7 @@ Add to your `~/.gemini/settings.json`:
   "mcpServers": {
     "cds": {
       "command": "uvx",
-      "args": ["cds-mcp"],
-      "env": {
-        "CERN_CLIENT_ID": "your_client_id",
-        "CERN_CLIENT_SECRET": "your_client_secret"
-      }
+      "args": ["cds-mcp"]
     }
   }
 }
@@ -185,41 +152,25 @@ cds-mcp
 
 # Or from source
 uv run cds-mcp
-
-# With CERN SSO authentication
-CERN_CLIENT_ID=your_client_id CERN_CLIENT_SECRET=your_client_secret uvx cds-mcp
 ```
 
 
 ## Authentication & Access Control
 
-### CERN SSO Authentication (Recommended)
+CDS does not document an API key or OIDC audience for its legacy `/search`
+JSON endpoint. Although this repository contains experimental CERN OIDC
+client-credentials code, obtaining a token does not authenticate a request to
+CDS: API-access tokens require a target audience that accepts the token, and a
+client-credentials token represents an application identity rather than the
+CERN user whose experiment memberships grant access to restricted records.
 
-The CDS MCP server now supports **proper CERN SSO authentication** using OAuth2/OIDC for accessing restricted content.
+Do not create a Personal API request or OIDC application for this server until
+CDS Support confirms:
 
-#### Setup Instructions
-
-1. **Register your application** in the [CERN Application Portal](https://application-portal.web.cern.ch):
-   - Create a new OIDC application
-   - Select "Confidential Client" type
-   - Note your `Client ID` and `Client Secret`
-
-2. **Configure authentication** by setting environment variables:
-   ```bash
-   export CERN_CLIENT_ID="your-client-id"
-   export CERN_CLIENT_SECRET="your-client-secret"
-   ```
-
-3. **Use with MCP clients** - the server will automatically handle token acquisition and refresh.
-
-#### Supported Access Levels
-
-- **Public Records**: Available without authentication
-- **Restricted Collections**: Requires CERN SSO authentication and appropriate experiment membership
-  - **ATLAS**: Internal Notes, Communications, Conference Slides
-  - **CMS**: Internal Notes, Analysis Notes
-  - **LHCb**: Internal Notes, Analysis Notes
-  - **ALICE**: Internal Notes, Analysis Notes
+1. The supported machine-to-machine endpoint and authentication scheme.
+2. The exact OIDC audience, if bearer tokens are supported.
+3. Whether access to restricted records requires a user-delegated flow.
+4. Which API paths are exempt from the Anubis browser challenge.
 
 ## Tools
 
